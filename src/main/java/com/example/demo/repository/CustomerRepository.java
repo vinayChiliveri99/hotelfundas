@@ -13,11 +13,19 @@ import java.util.Optional;
 
 @Repository
 public interface CustomerRepository extends JpaRepository<Customer, Long> {
-    
+
+    @Query("SELECT c FROM Customer c WHERE " +
+            "(:name IS NULL OR c.name LIKE %:name%) AND " +
+            "(:code IS NULL OR c.code = :code)")
+    Page<Customer> findByFilters(
+            @Param("name") String name,
+            @Param("code") String code,
+            Pageable pageable
+    );
     @Query("SELECT c FROM Customer c WHERE c.isActive = true")
     List<Customer> findAllActive();
 
-    @Query("SELECT c FROM Customer c WHERE c.branch.id = :branchId AND c.isActive = true")
+    @Query("SELECT c FROM Customer c WHERE c.branchId = :branchId AND c.isActive = true")
     List<Customer> findActiveByBranchId(@Param("branchId") Long branchId);
 
     @Query("SELECT c FROM Customer c WHERE " +

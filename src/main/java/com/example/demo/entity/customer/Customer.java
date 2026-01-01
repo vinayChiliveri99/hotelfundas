@@ -2,12 +2,11 @@ package com.example.demo.entity.customer;
 
 import com.example.demo.entity.common.BaseEntity;
 import com.example.demo.entity.common.Address;
-import com.fasterxml.jackson.annotation.JsonManagedReference;
+
 import javax.persistence.*;
 import java.util.ArrayList;
 import java.util.List;
-import java.math.BigDecimal;
-import java.time.LocalDateTime;
+
 import com.example.demo.converter.AddressConverter;
 
 
@@ -35,6 +34,11 @@ public class Customer extends BaseEntity {
 
     private String phone;
     private String email;
+    private Long branchId;
+
+    @Column(length = 255)
+    private String drivingLicence;
+
 
     @Convert(converter = AddressConverter.class)
     @Column(columnDefinition = "json")
@@ -61,9 +65,20 @@ public class Customer extends BaseEntity {
     @OneToMany(mappedBy = "customer", cascade = CascadeType.ALL, orphanRemoval = true)
     private List<CustomerUser> users = new ArrayList<>();
 
-  
 
     // Getters and setters
+
+    public String getDrivingLicence() { return drivingLicence; }
+
+    public void setDrivingLicence(String drivingLicence) { this.drivingLicence = drivingLicence; }
+
+    public Long getBranchId() {
+        return branchId;
+    }
+
+    public void setBranchId(Long branchId) {
+        this.branchId = branchId;
+    }
     public Long getId() {
         return id;
     }

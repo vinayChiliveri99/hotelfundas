@@ -1,5 +1,6 @@
 package com.example.demo.service;
 
+import com.example.demo.config.CacheConfig;
 import com.example.demo.dto.customer.CreateCustomerRequest;
 import com.example.demo.dto.customer.CustomerResponse;
 import com.example.demo.dto.customer.UpdateCustomerRequest;
@@ -14,13 +15,18 @@ import com.example.demo.repository.CustomerRepository;
 import com.example.demo.repository.CustomerUserRepository;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import javax.annotation.PostConstruct;
 import javax.persistence.EntityNotFoundException;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -32,11 +38,15 @@ import java.util.stream.Collectors;
 @Service
 @Transactional
 public class CustomerService {
-    
+
     private final CustomerRepository customerRepository;
     private final CustomerUserRepository customerUserRepository;
         private final PasswordEncoder passwordEncoder;
-    
+
+    // FIX 1: Self-inject the service to allow internal calls to trigger @Cacheable
+    @Autowired
+    @Lazy
+    private CustomerService self;
     @Autowired
     public CustomerService(CustomerRepository customerRepository,
     CustomerUserRepository customerUserRepository,
@@ -45,7 +55,8 @@ public class CustomerService {
         this.customerRepository = customerRepository;
         this.customerUserRepository = customerUserRepository;
     }
-    
+
+    @CacheEvict(value = CacheConfig.CUSTOMER_CACHE, allEntries = true)
     public CustomerResponse saveCustomer(Long id, CreateCustomerRequest request) {
         Customer customer;
         // if(StringUtils.isEmpty(request.getPhone()) || StringUtils.isEmpty(request.getEmail()) || StringUtils.isEmpty(request.getName())) {
@@ -90,10 +101,18 @@ public class CustomerService {
     @Transactional
     public Page<CustomerResponse> searchCustomers(String name, String code, Pageable pageable) {
         Page<Customer> customers;
-        
-        if ((name != null && !name.isEmpty()) || (code != null && !code.isEmpty())) {
+
+        boolean isFirstPage = pageable.getPageNumber() == 0;
+        boolean hasNoFilters = !StringUtils.hasText(name) && !StringUtils.hasText(code);
+        // ADD THIS: Only use cache if the requested size is exactly 50 (or your default)
+        boolean isDefaultSize = pageable.getPageSize() == 50;
+        if (isFirstPage && hasNoFilters && isDefaultSize) {
+            // Fetch from local cache (or DB if cache miss, handled by @Cacheable)
+            return self.getFirstPageFromCache(pageable);
+        }
+        else if ((name != null && !name.isEmpty()) || (code != null && !code.isEmpty())) {
             customers = customerRepository.findByNameContainingIgnoreCase(
-                name != null ? name : "", 
+                name != null ? name : "",
                 pageable
             );
         } else {
@@ -102,6 +121,21 @@ public class CustomerService {
         
         return customers.map(this::convertToResponse);
     }
+
+    /**
+     * This method is specifically for the "First 50/100" customers.
+     * The result of this method is stored in RAM.
+     * key logic: We use a static key 'top_customers' so it doesn't vary by object instance.
+     */
+    @Cacheable(value = CacheConfig.CUSTOMER_CACHE, key = "'top_customers'")
+    public Page<CustomerResponse> getFirstPageFromCache(Pageable pageable) {
+        // This log will only print once every 10 mins (when cache expires)
+        System.out.println("Fetching first page customers from Database to populate Cache...");
+
+        return customerRepository.findByFilters(null, null, pageable)
+                .map(this::convertToResponse);
+    }
+
     
     public void deleteCustomer(Long id) {
         Customer customer = customerRepository.findById(id)
@@ -117,6 +151,7 @@ public class CustomerService {
         customer.setCode(request.getCode());
         customer.setEmail(request.getEmail());
         customer.setPhone(request.getPhone());
+        customer.setDrivingLicence(request.getDrivingLicence());
        
         // Addresses
         customer.setShippingAddress(request.getShippingAddress());
@@ -180,7 +215,7 @@ public class CustomerService {
             });
         }
     }
-    
+
     private CustomerResponse convertToResponse(Customer customer) {
         CustomerResponse response = new CustomerResponse();
         response.setId(customer.getId());
@@ -194,12 +229,13 @@ public class CustomerService {
         response.setType(customer.getType().toString());
         response.setBillingAddress(convertToAddressDTO(customer.getBillingAddress()));
         response.setShippingAddress(convertToAddressDTO(customer.getShippingAddress()));
-        
+        response.setDrivingLicence(customer.getDrivingLicence());
+
         // Convert contact persons
         response.setContactPersons(customer.getContactPersons().stream()
             .map(this::convertToDTO)
             .collect(Collectors.toList()));
-            
+
         response.setCreatedAt(customer.getCreatedAt());
         response.setUpdatedAt(customer.getUpdatedAt());
         return response;
@@ -232,7 +268,7 @@ public class CustomerService {
     public List<CustomerDTO> searchCustomersByName(String name) {
         List<Customer> customers = customerRepository.findByNameContainingIgnoreCase(name);
         return customers.stream()
-            .map(customer -> new CustomerDTO(customer.getId(), customer.getName()))
+            .map(customer -> new CustomerDTO(customer.getId(), customer.getName(), customer.getDrivingLicence()))
             .collect(Collectors.toList());
     }
 

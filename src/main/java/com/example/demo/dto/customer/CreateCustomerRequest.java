@@ -34,7 +34,14 @@ public class CreateCustomerRequest {
     private CustomerType type;
     private CustomerStatus status = CustomerStatus.ACTIVE;
 
+    @NotBlank(message = "Driving Licence is required")
+    private String drivingLicence;
+
     // Getters and Setters
+
+    public String getDrivingLicence() { return drivingLicence; }
+
+    public void setDrivingLicence() { this.drivingLicence = drivingLicence; }
     public String getName() {
         return name;
     }
