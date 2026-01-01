@@ -32,13 +32,29 @@ public abstract class BaseEntity {
     @Column(name = "deleted_at")
     private LocalDateTime deletedAt;
 
+//    @PrePersist
+//    protected void onCreate() {
+//        createdAt = LocalDateTime.now();
+//        updatedAt = LocalDateTime.now();
+//        createdBy = UserContext.getCurrentUser().getUserId();
+//        updatedBy = UserContext.getCurrentUser().getUserId();
+//
+//    }
+
     @PrePersist
     protected void onCreate() {
         createdAt = LocalDateTime.now();
         updatedAt = LocalDateTime.now();
-        createdBy = UserContext.getCurrentUser().getUserId();
-        updatedBy = UserContext.getCurrentUser().getUserId();
-        
+
+        // Check if the user context actually has a user
+        if (UserContext.getCurrentUser() != null) {
+            createdBy = UserContext.getCurrentUser().getUserId();
+            updatedBy = UserContext.getCurrentUser().getUserId();
+        } else {
+            // Fallback for when no user is logged in (e.g., initial setup or public registration)
+            createdBy = 0L; // 0 stands for DEFAULT or by System, since its looking for long added L
+            updatedBy = 0L;
+        }
     }
 
     @PreUpdate

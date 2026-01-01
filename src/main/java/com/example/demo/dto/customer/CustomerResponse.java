@@ -21,7 +21,13 @@ public class CustomerResponse {
     private AddressDTO billingAddress;
     private AddressDTO shippingAddress;
 
+    private String drivingLicence;
+
     // Getters and Setters
+
+    public String getDrivingLicence() { return drivingLicence; }
+
+    public void setDrivingLicence(String drivingLicence) { this.drivingLicence = drivingLicence; }
     public Long getId() {
         return id;
     }
