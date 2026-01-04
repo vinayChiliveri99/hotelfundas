@@ -1,5 +1,6 @@
 package com.example.demo.service;
 
+import com.example.demo.annotations.TrackTime;
 import com.example.demo.config.CacheConfig;
 import com.example.demo.dto.customer.CreateCustomerRequest;
 import com.example.demo.dto.customer.CustomerResponse;
@@ -99,6 +100,7 @@ public class CustomerService {
     }
     
     @Transactional
+    @TrackTime
     public Page<CustomerResponse> searchCustomers(String name, String code, Pageable pageable) {
         Page<Customer> customers;
 
